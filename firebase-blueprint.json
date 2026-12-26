@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Student profile keyed by deterministic SHA-256 hash of normalized Arabic name and secret code so Grade 1 students sync across devices without Google or email login.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Deterministic 64-character hex lookup key derived from normalized name and code.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student display name in Arabic.",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "normalizedName": {
+          "type": "string",
+          "description": "Normalized Arabic name without diacritics.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "codeSalt": {
+          "type": "string",
+          "description": "Random hex salt for student code hash.",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "codeHash": {
+          "type": "string",
+          "description": "SHA-256 hex digest of salted student code.",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "grade": {
+          "type": "string",
+          "description": "Grade level label.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "section": {
+          "type": "string",
+          "description": "Class section (e.g., أول/أول, أول/ثاني, أول/ثالث, أول/رابع, أول/خامس).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["salim", "maryam", "hamad", "aisha", "yusuf", "fatima"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "gameDrafts": {
+          "type": "object",
+          "description": "Bounded map of active mini-game step indices."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "normalizedName",
+        "codeSalt",
+        "codeHash",
+        "grade",
+        "section",
+        "avatarId",
+        "createdAt",
+        "lastActiveAt",
+        "gameDrafts"
+      ]
+    },
+    "Attempt": {
+      "title": "Attempt",
+      "description": "Immutable record of a student game, assessment, or unit review attempt.",
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "adventureId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["game", "assessment", "review"]
+        },
+        "gameId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "challengeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "wrongCount": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "firstTryNoHintCorrect": {
+          "type": "integer"
+        },
+        "attemptsTotal": {
+          "type": "integer"
+        },
+        "hintsUsed": {
+          "type": "integer"
+        },
+        "masteryPercent": {
+          "type": "integer"
+        },
+        "starsEarned": {
+          "type": "integer"
+        },
+        "masteredSkills": {
+          "type": "array"
+        },
+        "supportSkills": {
+          "type": "array"
+        },
+        "serverVerified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attemptId",
+        "studentId",
+        "studentName",
+        "grade",
+        "section",
+        "adventureId",
+        "mode",
+        "challengeName",
+        "completedAt",
+        "correctCount",
+        "wrongCount",
+        "totalQuestions",
+        "firstTryNoHintCorrect",
+        "attemptsTotal",
+        "hintsUsed",
+        "masteryPercent",
+        "starsEarned",
+        "masteredSkills",
+        "supportSkills",
+        "serverVerified"
+      ]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global school settings, mastery threshold, and ordered class section list.",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "maxLength": 120 },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "appTitle": { "type": "string", "maxLength": 80 },
+        "appSubtitle": { "type": "string", "maxLength": 120 },
+        "motto": { "type": "string", "maxLength": 120 },
+        "gradeLabel": { "type": "string", "maxLength": 64 },
+        "masteryThreshold": { "type": "integer" },
+        "sections": { "type": "array" }
+      },
+      "required": [
+        "schoolName",
+        "teacherName",
+        "appTitle",
+        "appSubtitle",
+        "motto",
+        "gradeLabel",
+        "masteryThreshold",
+        "sections"
+      ]
+    },
+    "LetterOverride": {
+      "title": "LetterOverride",
+      "description": "Teacher-managed curriculum override for one of the 20 letters.",
+      "type": "object",
+      "properties": {
+        "letterId": { "type": "string", "maxLength": 16, "pattern": "^[a-z]+$" },
+        "unlocked": { "type": "boolean" },
+        "reviewStatus": { "type": "string", "enum": ["approved", "needs_teacher_review"] },
+        "teacherNotes": { "type": "string", "maxLength": 600 },
+        "audioMap": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 40 }
+      },
+      "required": ["letterId", "unlocked", "reviewStatus", "audioMap", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/students/{lookupKey}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Individual student profile keyed by deterministic SHA-256 hash of normalized name + code."
+    },
+    "/students/{lookupKey}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/Attempt" },
+      "description": "Immutable learning attempts belonging to a specific student."
+    },
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Public school configuration (settings/app) writable only by verified teachers."
+    },
+    "/overrides/{letterId}": {
+      "schema": { "$ref": "#/entities/LetterOverride" },
+      "description": "Curriculum unlock toggles and review statuses writable only by verified teachers."
+    }
+  }
+}

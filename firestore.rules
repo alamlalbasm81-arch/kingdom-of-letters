@@ -1,0 +1,214 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES ====================
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStudentKey(key) {
+      return key is string && key.size() == 64 && key.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidAttemptId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 80 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAvatar(val) {
+      return val is string && val in ['salim', 'maryam', 'hamad', 'aisha', 'yusuf', 'fatima'];
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'alamlalbasm81@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidStudent(data, expectedId) {
+      return data.keys().hasAll([
+          'id', 'name', 'normalizedName', 'codeSalt', 'codeHash',
+          'grade', 'section', 'avatarId', 'createdAt', 'lastActiveAt', 'gameDrafts'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'normalizedName', 'codeSalt', 'codeHash',
+          'grade', 'section', 'avatarId', 'createdAt', 'lastActiveAt', 'gameDrafts'
+        ])
+        && data.id == expectedId
+        && isValidStudentKey(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 48
+        && data.normalizedName is string && data.normalizedName.size() >= 1 && data.normalizedName.size() <= 64
+        && data.codeSalt is string && data.codeSalt.size() >= 8 && data.codeSalt.size() <= 64
+        && data.codeHash is string && data.codeHash.size() >= 16 && data.codeHash.size() <= 128
+        && data.grade is string && data.grade.size() >= 1 && data.grade.size() <= 64
+        && data.section is string && data.section.size() >= 1 && data.section.size() <= 32
+        && isValidAvatar(data.avatarId)
+        && data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 40
+        && data.lastActiveAt is string && data.lastActiveAt.size() >= 10 && data.lastActiveAt.size() <= 40
+        && data.gameDrafts is map && data.gameDrafts.size() <= 40;
+    }
+
+    function isValidAttempt(data, expectedStudentId, expectedAttemptId) {
+      return data.keys().hasAll([
+          'attemptId', 'studentId', 'studentName', 'grade', 'section',
+          'adventureId', 'mode', 'challengeName', 'completedAt',
+          'correctCount', 'wrongCount', 'totalQuestions',
+          'firstTryNoHintCorrect', 'attemptsTotal', 'hintsUsed',
+          'masteryPercent', 'starsEarned', 'masteredSkills', 'supportSkills',
+          'serverVerified'
+        ])
+        && data.keys().hasOnly([
+          'attemptId', 'studentId', 'studentName', 'grade', 'section',
+          'adventureId', 'mode', 'gameId', 'challengeName', 'completedAt',
+          'correctCount', 'wrongCount', 'totalQuestions',
+          'firstTryNoHintCorrect', 'attemptsTotal', 'hintsUsed',
+          'masteryPercent', 'starsEarned', 'masteredSkills', 'supportSkills',
+          'serverVerified'
+        ])
+        && data.attemptId == expectedAttemptId
+        && data.studentId == expectedStudentId
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 48
+        && data.grade is string && data.grade.size() >= 1 && data.grade.size() <= 64
+        && data.section is string && data.section.size() >= 1 && data.section.size() <= 32
+        && data.adventureId is string && data.adventureId.size() >= 2 && data.adventureId.size() <= 32 && data.adventureId.matches('^[a-z0-9_]+$')
+        && data.mode in ['game', 'assessment', 'review']
+        && (!('gameId' in data) || (data.gameId is string && data.gameId.size() <= 40))
+        && data.challengeName is string && data.challengeName.size() <= 120
+        && data.completedAt is string && data.completedAt.size() >= 10 && data.completedAt.size() <= 40
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200
+        && data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 200
+        && data.totalQuestions is int && data.totalQuestions >= 0 && data.totalQuestions <= 200
+        && data.firstTryNoHintCorrect is int && data.firstTryNoHintCorrect >= 0 && data.firstTryNoHintCorrect <= 200
+        && data.attemptsTotal is int && data.attemptsTotal >= 0 && data.attemptsTotal <= 500
+        && data.hintsUsed is int && data.hintsUsed >= 0 && data.hintsUsed <= 200
+        && data.masteryPercent is int && data.masteryPercent >= 0 && data.masteryPercent <= 100
+        && data.starsEarned is int && data.starsEarned >= 0 && data.starsEarned <= 5
+        && data.masteredSkills is list && data.masteredSkills.size() <= 10
+        && (data.masteredSkills.size() == 0 || data.masteredSkills[0] is string)
+        && data.supportSkills is list && data.supportSkills.size() <= 10
+        && (data.supportSkills.size() == 0 || data.supportSkills[0] is string)
+        && data.serverVerified is bool;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'schoolName', 'teacherName', 'appTitle', 'appSubtitle',
+          'motto', 'gradeLabel', 'masteryThreshold', 'sections'
+        ])
+        && data.keys().hasOnly([
+          'schoolName', 'teacherName', 'appTitle', 'appSubtitle',
+          'motto', 'gradeLabel', 'masteryThreshold', 'sections'
+        ])
+        && data.schoolName is string && data.schoolName.size() >= 1 && data.schoolName.size() <= 120
+        && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 120
+        && data.appTitle is string && data.appTitle.size() >= 1 && data.appTitle.size() <= 80
+        && data.appSubtitle is string && data.appSubtitle.size() >= 1 && data.appSubtitle.size() <= 120
+        && data.motto is string && data.motto.size() >= 1 && data.motto.size() <= 120
+        && data.gradeLabel is string && data.gradeLabel.size() >= 1 && data.gradeLabel.size() <= 64
+        && data.masteryThreshold is int && data.masteryThreshold >= 50 && data.masteryThreshold <= 100
+        && data.sections is list && data.sections.size() >= 1 && data.sections.size() <= 20
+        && data.sections[0] is string;
+    }
+
+    function isValidOverride(data, expectedLetterId) {
+      return data.keys().hasAll(['letterId', 'unlocked', 'reviewStatus', 'audioMap', 'updatedAt'])
+        && data.keys().hasOnly([
+          'letterId', 'unlocked', 'reviewStatus', 'reviewNote',
+          'sourceDoc', 'sourcePage', 'words', 'sentences',
+          'customQuestions', 'audioMap', 'updatedAt'
+        ])
+        && data.letterId == expectedLetterId
+        && data.letterId is string && data.letterId.size() >= 2 && data.letterId.size() <= 16 && data.letterId.matches('^[a-z]+$')
+        && data.unlocked is bool
+        && data.reviewStatus in ['approved', 'needs_teacher_review']
+        && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 600))
+        && (!('sourceDoc' in data) || (data.sourceDoc is string && data.sourceDoc.size() <= 120))
+        && (!('sourcePage' in data) || (data.sourcePage is int && data.sourcePage >= 1 && data.sourcePage <= 500))
+        && (!('words' in data) || (data.words is list && data.words.size() <= 40))
+        && (!('sentences' in data) || (data.sentences is list && data.sentences.size() <= 30))
+        && (!('customQuestions' in data) || (data.customQuestions is list && data.customQuestions.size() <= 30))
+        && data.audioMap is map && data.audioMap.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 40;
+    }
+
+    // ==================== HEALTH CHECK ====================
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // ==================== ADMINS (READ OWN) ====================
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // ==================== PUBLIC CURRICULUM CONFIG ====================
+    match /settings/{docId} {
+      allow get: if docId == 'app';
+      allow list: if false;
+      allow create, update: if isAdmin() && docId == 'app' && isValidSettings(incoming());
+      allow delete: if false;
+    }
+
+    match /overrides/{letterId} {
+      allow get: if isValidId(letterId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(letterId) && isValidOverride(incoming(), letterId);
+      allow delete: if isAdmin() && isValidId(letterId);
+    }
+
+    // ==================== STUDENTS (KEYED BY NAME+CODE HASH) ====================
+    match /students/{lookupKey} {
+      // Direct get by deterministic unguessable 64-char SHA-256 key allows student cross-device restore without Google login.
+      // Listing ALL students is strictly restricted to verified teacher admins.
+      allow get: if isValidStudentKey(lookupKey) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidStudentKey(lookupKey)
+        && isValidStudent(incoming(), lookupKey);
+
+      allow update: if isValidStudentKey(lookupKey)
+        && isValidStudent(incoming(), lookupKey)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'avatarId', 'lastActiveAt', 'gameDrafts'
+          ])
+        );
+
+      allow delete: if isAdmin() && isValidStudentKey(lookupKey);
+
+      // Immutable attempt records scoped strictly under the student document
+      match /attempts/{attemptId} {
+        allow get: if isValidStudentKey(lookupKey) && isValidAttemptId(attemptId);
+        allow list: if isValidStudentKey(lookupKey) || isAdmin();
+        allow create: if isValidStudentKey(lookupKey)
+          && isValidAttemptId(attemptId)
+          && isValidAttempt(incoming(), lookupKey, attemptId)
+          && exists(/databases/$(database)/documents/students/$(lookupKey));
+        allow update: if false;
+        allow delete: if isAdmin() && isValidStudentKey(lookupKey) && isValidAttemptId(attemptId);
+      }
+    }
+
+    // Teacher admin collectionGroup read across all students' attempts
+    match /{path=**}/attempts/{attemptId} {
+      allow list: if isAdmin();
+    }
+  }
+}

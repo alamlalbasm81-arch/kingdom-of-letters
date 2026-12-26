@@ -1,0 +1,6 @@
+{
+  "name": "مملكة الحروف",
+  "description": "منصة تعليمية تفاعلية ثلاثية الأبعاد لمنهج اللغة العربية «أحب لغتي» للصف الأول الأساسي — مدرسة جيل السلام للتعليم الأساسي (١–٤)، إعداد المعلمتين: أمل الشبلية & نورة العيسائية.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
